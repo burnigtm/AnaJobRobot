@@ -2,9 +2,21 @@
 
 A private Windows x64 web app for developers seeking Brazilian and international remote work from Brazil. [Guia em português](GUIA.md).
 
+**First time here?** Follow the [illustrated walkthrough](docs/first-search.md) or [passo a passo em português](docs/primeira-busca.md). Try three sample jobs without a DeepSeek key, email account or live application. The examples show why a listing can be open and still need review.
+
+| I want to… | Start here |
+| --- | --- |
+| Run the source code from GitHub | [Windows setup](#start) |
+| See what the dashboard counts mean | [Three sample jobs](docs/first-search.md#try-three-listings) |
+| Set up paid matching and check a CV | [DeepSeek and documents](docs/first-search.md#prepare-one-application) |
+| Decide when an application can leave my PC | [Delivery controls](docs/first-search.md#choose-how-to-apply) |
+| Fix a problem or restore a backup | [Troubleshooting](docs/first-search.md#troubleshooting) |
+
 ## Start
 
-Open **Start AnaJobRobot.cmd** in the extracted Windows package. The packaged copy includes Node and its production dependencies. It uses the default browser at http://127.0.0.1:4381. A second launch reopens the dashboard. Closing the tab leaves the scheduler running. Stop it in Settings before replacing the application folder.
+If you have a **portable Windows build**, extract the whole folder and open **Start AnaJobRobot.cmd**. The package includes Node and its production dependencies. GitHub’s **Code → Download ZIP** contains source code and needs the build steps below.
+
+The launcher opens http://127.0.0.1:4381 in the default browser. A second launch reopens the dashboard. Closing the tab leaves the scheduler running. Stop it in Settings before replacing the application folder.
 
 For a source checkout on Windows x64, use Node 22.18 or a newer Node 22 build and npm. The project .npmrc targets Windows x64. The app uses the system certificate authorities.
 
