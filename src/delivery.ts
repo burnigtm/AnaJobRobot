@@ -9,6 +9,7 @@ export async function runDelivery(db: Store, id: string, send: () => Promise<str
   if (finalState(j) || j.attempt) throw Error('duplicate')
   j.status = 'sending'
   j.attempt = Date.now()
+  if (j.source === 'joonow') j.application = { title: j.title, company: j.company }
   if (j.draft) j.snapshot = { name: db.settings().name, email: db.settings().email, draft: j.draft }
   db.save(j)
   try {

@@ -553,7 +553,14 @@ function App() {
                 onSubmit={async (e) => {
                   e.preventDefault()
                   let result = await run('import', Object.fromEntries(new FormData(e.currentTarget)))
-                  if (result) open(result.selected)
+                  if (result?.existingApplication)
+                    notify(
+                      t(
+                        'Já existe uma candidatura ou tentativa para este link. Confira Vagas. O texto não foi importado.',
+                        'An application or delivery attempt already exists for this link. Check Jobs. Your text was not imported.',
+                      ),
+                    )
+                  else if (result) open(result.selected)
                 }}
               >
                 {[
@@ -599,7 +606,15 @@ function App() {
 function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; busy: boolean }) {
   const [d, edit] = useState(j.draft)
   const locked = finalState(j) || j.status === 'closed'
-  const act = (action: string) => run('action', { id: j.id, revision: j.revision, action, draft: d })
+  const [application, setApplication] = useState({ title: '', company: '' })
+  const act = (action: string) =>
+    run('action', {
+      id: j.id,
+      revision: j.revision,
+      action,
+      draft: d,
+      application: action === 'sent' && j.archived ? application : undefined,
+    })
   const changed = JSON.stringify(j.draft) !== JSON.stringify(d)
   return (
     <div className="pad">
@@ -676,6 +691,12 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
           <button disabled={busy}>{t('Salvar descrição', 'Save description')}</button>
         </form>
       )}
+      {j.previousDescription && (
+        <details>
+          <summary>{t('Descrição anterior salva', 'Previous saved description')}</summary>
+          <p className="pre">{j.previousDescription}</p>
+        </details>
+      )}
       {j.description && (
         <details open={!d}>
           <summary>{t('Descrição', 'Description')}</summary>
@@ -743,13 +764,39 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
           </div>
         </>
       )}
+      {j.archived && j.status === 'closed' && (
+        <details>
+          <summary>
+            {t(
+              'Dados para registrar uma candidatura já enviada',
+              'Details for recording a previous application',
+            )}
+          </summary>
+          <label>
+            {t('Cargo (opcional)', 'Role (optional)')}
+            <input
+              maxLength={250}
+              value={application.title}
+              onChange={(e) => setApplication({ ...application, title: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('Empresa (opcional)', 'Company (optional)')}
+            <input
+              maxLength={250}
+              value={application.company}
+              onChange={(e) => setApplication({ ...application, company: e.target.value })}
+            />
+          </label>
+        </details>
+      )}
       <div className="flex wrap actions">
         {!locked && (
           <button disabled={busy} onClick={() => act(j.status === 'skipped' ? 'review' : 'skip')}>
             {j.status === 'skipped' ? t('Reabrir', 'Reopen') : t('Ignorar', 'Skip')}
           </button>
         )}
-        {!j.sentAt && j.status !== 'sending' && j.status !== 'closed' && (
+        {!j.sentAt && j.status !== 'sending' && (
           <button
             disabled={busy}
             onClick={() =>

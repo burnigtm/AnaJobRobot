@@ -39,16 +39,16 @@ Visit [the isolated dashboard](http://127.0.0.1:4451/). Check that the job count
 
 Click **PT-BR** in the header to switch to English. Leave the default filters unchanged. Keep the schedule on **Manual** and email delivery off. Use **Import job** three times. Copy each column into a separate form, choose **Import**, then close the details panel with **Esc**.
 
-| Field | Brazil | Country unclear | US residents only |
-| --- | --- | --- | --- |
-| Role | React Developer | Backend Developer | Software Engineer |
-| Company | Estúdio Exemplo | Example Labs | Example West |
-| Location and work mode | Remoto · Brasil | Remote | Remote · US only |
-| URL | `https://example.org/jobs/react-br` | `https://example.org/jobs/backend` | `https://example.org/jobs/us` |
-| Pay and period | R$ 12.000 por mês | USD 80,000 per year | Leave blank |
-| Job language | Português | English | English |
+| Field                        | Brazil                                                                                                  | Country unclear                                      | US residents only                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------- |
+| Role                         | React Developer                                                                                         | Backend Developer                                    | Software Engineer                  |
+| Company                      | Estúdio Exemplo                                                                                         | Example Labs                                         | Example West                       |
+| Location and work mode       | Remoto · Brasil                                                                                         | Remote                                               | Remote · US only                   |
+| URL                          | `https://example.org/jobs/react-br`                                                                     | `https://example.org/jobs/backend`                   | `https://example.org/jobs/us`      |
+| Pay and period               | R$ 12.000 por mês                                                                                       | USD 80,000 per year                                  | Leave blank                        |
+| Job language                 | Português                                                                                               | English                                              | English                            |
 | Description and instructions | Vaga CLT para desenvolvimento de interfaces com React e TypeScript. Candidatura pelo portal da empresa. | Build APIs in Node.js. Apply on the company website. | US only. Experience building APIs. |
-| Expected status | **New** | **Review** | **Skipped** |
+| Expected status              | **New**                                                                                                 | **Review**                                           | **Skipped**                        |
 
 ![English dashboard showing two open jobs, one awaiting review and zero sent](images/guide-home.png)
 
@@ -66,13 +66,13 @@ Open **Backend Developer**. Its description does not establish whether a residen
 
 All seven sources start enabled. To check discovery alone, run **Search jobs** before adding a DeepSeek key. With a verified profile and a saved key, a search can trigger multiple paid analyses. With live automation enabled, it can also send eligible emails.
 
-| Where to look | What to change in Settings | What to expect |
-| --- | --- | --- |
-| Backend Brasil and Front-End Brasil | Disable either board if you do not want its results | Each board returns up to 40 open items, including pull requests that the app filters out. Check the original application instructions. |
-| Joonow | Change the search term, initially `desenvolvedor` | Brazil and international remote queries. Open the original listing if the description is absent, then paste it into the job panel. After 24 hours without a refresh, the cached listing expires. Find pasted descriptions and saved drafts in **Jobs → Closed** under Joonow. You can copy them, but you cannot send from an expired listing. |
-| Greenhouse and Lever | The app searches `stone` and `ciandt` by default. Replace or extend these board lists as needed. | These are selected company boards. Supply up to 12 comma-separated codes per service. Lever requests up to 80 results per board. |
-| Gupy and Sólides | Adjust the shared query or use **Portal** beside the service | Candidate searches return links to the employer’s application flow. |
-| LinkedIn and other sites | Choose **Import job** and paste the full description and link | The URL alone does not fetch the vacancy. Manual imports never qualify for automatic email. |
+| Where to look                       | What to change in Settings                                                                       | What to expect                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend Brasil and Front-End Brasil | Disable either board if you do not want its results                                              | Each board returns up to 40 open items, including pull requests that the app filters out. Check the original application instructions.                                                                                                                                                                                                        |
+| Joonow                              | Change the search term, initially `desenvolvedor`                                                | Brazil and international remote queries. Open the original listing if the description is absent, then paste it into the job panel. After 24 hours without a refresh, the cached listing expires. Find pasted descriptions and saved drafts in **Jobs → Closed** under Joonow. You can copy them, but you cannot send from an expired listing. |
+| Greenhouse and Lever                | The app searches `stone` and `ciandt` by default. Replace or extend these board lists as needed. | These are selected company boards. Supply up to 12 comma-separated codes per service. Lever requests up to 80 results per board.                                                                                                                                                                                                              |
+| Gupy and Sólides                    | Adjust the shared query or use **Portal** beside the service                                     | Candidate searches return links to the employer’s application flow.                                                                                                                                                                                                                                                                           |
+| LinkedIn and other sites            | Choose **Import job** and paste the full description and link                                    | The URL alone does not fetch the vacancy. Manual imports never qualify for automatic email.                                                                                                                                                                                                                                                   |
 
 The dashboard shows the latest source counts. They can include listings that the local rules skip or merge. A failure on one source leaves the others available. Open **Jobs** to narrow the current list by text, source, status, work mode or language. Change **Profile** to affect future decisions.
 
@@ -98,11 +98,17 @@ The dashboard shows the latest source counts. They can include listings that the
 
 ## Choose how to apply
 
-| Method | Action | How to verify |
-| --- | --- | --- |
-| Employer portal | Choose **Open job**, finish the form and submit on the employer’s site. | After the portal confirms receipt, choose **Mark as submitted**. This button records an event locally. |
-| Manual email | Configure a mailbox below. Check the exact recipient, subject, body and PDF. Choose **Send** and confirm. | The SMTP server’s acceptance is logged. It cannot prove inbox delivery. |
-| Automatic email | Enable both email switches and list exact permitted addresses. | Check **Applications** for accepted messages. Look in **Review** or **Jobs** for uncertain attempts. |
+| Method          | Action                                                                                                    | How to verify                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Employer portal | Choose **Open job**, finish the form and submit on the employer’s site.                                   | After the portal confirms receipt, choose **Mark as submitted**. This button records an event locally. |
+| Manual email    | Configure a mailbox below. Check the exact recipient, subject, body and PDF. Choose **Send** and confirm. | The SMTP server’s acceptance is logged. It cannot prove inbox delivery.                                |
+| Automatic email | Enable both email switches and list exact permitted addresses.                                            | Check **Applications** for accepted messages. Look in **Review** or **Jobs** for uncertain attempts.   |
+
+**Already applied when the listing closed?** Open **Jobs → Closed**, select the job and choose **Mark as submitted**. This records the application locally and protects it against repeat delivery if the job returns. You cannot analyze, edit or send a closed listing. Record interviews and offers in **Applications**.
+
+**Joonow history.** After 24 hours without a refresh, the app removes the cached listing and its links. Your application history keeps the role and employer recorded when you marked the job as submitted or attempted delivery. If you are recording an earlier submission from a saved archive, expand **Details for recording a previous application** to enter the role and company. Older archives without those details show the saved subject or a short identifier.
+
+**To reuse an expired job**, first verify that the employer is still accepting applications. Choose **Import job**, enter the same URL and paste the current description. An unsubmitted archive returns to **Review** as a manual import. Open **Previous saved description** to compare the earlier paste if it changed. Check any saved draft before confirming it. An existing submission or unresolved email attempt blocks a second import and leaves your text in the form.
 
 **Test email with an inbox you control.** A test sends a real email and the attached CV. Use fictional content and your own recipient address.
 
@@ -119,15 +125,15 @@ Use **Applications** to record **Interview**, **Offer** or **Rejected**. Find **
 
 ## Troubleshooting
 
-| Symptom | Next check |
-| --- | --- |
-| No jobs appear | Check enabled sources, the selected boards and the **Skipped** filter. Clear the search box. Review employer title terms in **Profile**. |
-| AI output could not be verified | The app skips automatic retries for the same inputs. Check the job and profile. Choose **Analyze with DeepSeek** for a new paid attempt. |
-| No draft appears | Check profile confirmation, job description, API key, remaining budget and the original job rules. A skipped listing may still fail a mandatory rule after reopening. |
-| A high score still shows Review | Read the flags. A portal step, salary question, translation, conflicting location or special instruction can require your attention. |
-| The Send button is missing or blocked | Confirm live delivery, mailbox password, valid sender and recipient, saved draft, job freshness, pause state and daily limit. Do not bypass a previous attempt. |
-| The browser tab closed | Reopen the local URL. **Pause** prevents new scheduled work and email delivery. An in-flight request can finish. **Settings → Stop app** shuts down the local service. |
-| The launcher fails | Check `%LOCALAPPDATA%\AnaJobRobot\startup.log`. The default ports are 4381 and 4382. Run only one instance per database. |
+| Symptom                               | Next check                                                                                                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No jobs appear                        | Check enabled sources, the selected boards and the **Skipped** filter. Clear the search box. Review employer title terms in **Profile**.                               |
+| AI output could not be verified       | The app skips automatic retries for the same inputs. Check the job and profile. Choose **Analyze with DeepSeek** for a new paid attempt.                               |
+| No draft appears                      | Check profile confirmation, job description, API key, remaining budget and the original job rules. A skipped listing may still fail a mandatory rule after reopening.  |
+| A high score still shows Review       | Read the flags. A portal step, salary question, translation, conflicting location or special instruction can require your attention.                                   |
+| The Send button is missing or blocked | Confirm live delivery, mailbox password, valid sender and recipient, saved draft, job freshness, pause state and daily limit. Do not bypass a previous attempt.        |
+| The browser tab closed                | Reopen the local URL. **Pause** prevents new scheduled work and email delivery. An in-flight request can finish. **Settings → Stop app** shuts down the local service. |
+| The launcher fails                    | Check `%LOCALAPPDATA%\AnaJobRobot\startup.log`. The default ports are 4381 and 4382. Run only one instance per database.                                               |
 
 **Before upgrading**, choose **Settings → Local data → Backup** and protect the exported JSON as personal data. Stop the app, replace the portable folder or rebuild the source and reopen it. The database lives outside the build folder under `%LOCALAPPDATA%\AnaJobRobot` unless you set `ANA_HOME`.
 

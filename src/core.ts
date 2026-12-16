@@ -153,7 +153,10 @@ export type Job = Posting & {
   staleDraft?: boolean
   failedVersion?: string
   userDescription?: string
+  previousDescription?: string
+  application?: Pick<Posting, 'title' | 'company'>
   archived?: boolean
+  aliasHashes?: string[]
   skippedByUser?: boolean
   history: string[]
   snapshot?: { name: string; email: string; draft: Draft }

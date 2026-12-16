@@ -5,7 +5,7 @@ import { createTransport } from 'nodemailer'
 import { createApp } from '../src/app'
 import { analyze } from '../src/ai'
 import { defaults, posting, type Settings } from '../src/core'
-import { allowed, deliver } from '../src/delivery'
+import { allowed, deliver, runDelivery } from '../src/delivery'
 import { parseSource, type collect } from '../src/sources'
 import { Store, version } from '../src/store'
 import { saveSecrets } from '../src/vault'
@@ -103,7 +103,8 @@ async function api(t: TestContext, db: Store, source: typeof collect = async () 
       action,
       draft: { ...draft, body: 'Edited by me' },
     })
-  return { post, action, scan, state }
+  const backup = async () => (await app.inject({ url: '/api/backup', headers })).json()
+  return { post, action, scan, state, backup }
 }
 test('saved edits survive settings, scan, changed listing and analysis until reconfirmed', async (t) => {
   const db = database(t)
@@ -284,6 +285,143 @@ test('returning Joonow URLs keep manual skips and prior delivery locks', async (
   assert.equal(db.add(other), sent.id)
   assert.equal(db.get(skip).status, 'skipped')
   assert.equal(db.get(sent.id).status, 'sent')
+})
+test('closed portal jobs accept only submission tracking and stay locked when reposted', async (t) => {
+  const db = database(t)
+  const { id } = ready(db)
+  const { action, scan } = await api(t, db, async () => parseSource('backend', []))
+  await scan()
+  assert.equal(db.get(id).status, 'closed')
+  for (const cmd of ['send', 'analyze', 'draft', 'review', 'skip', 'interview']) {
+    await assert.rejects(action(id, cmd), /blocked/)
+  }
+  await action(id, 'sent')
+  const recorded = db.get(id)
+  assert.equal(recorded.receipt, 'manual')
+  assert.ok(recorded.sentAt)
+  assert.equal(recorded.attempt, undefined)
+  await action(id, 'interview')
+  assert.equal(db.add(job), id)
+  assert.equal(db.get(id).status, 'interview')
+  assert.ok(!allowed(db.get(id), config, true))
+  await assert.rejects(
+    runDelivery(db, id, async () => 'unexpected'),
+    /duplicate/,
+  )
+})
+const listing = posting({ ...job, source: 'joonow', applyUrl: 'https://example.org/apply/1' })
+function age(db: Store, id: string) {
+  const row = db.get(id)
+  row.seen -= day
+  db.save(row)
+}
+test('expired manual and SMTP applications keep distinct roles, employers and outcomes', async (t) => {
+  const db = database(t)
+  const { action, state } = await api(t, db)
+  const id = db.add(listing)
+  await action(id, 'sent')
+  const smtp = ready(db, {
+    ...listing,
+    title: 'Other Developer',
+    company: 'Second',
+    url: job.url + '2',
+    applyUrl: job.url + '2',
+  })
+  await runDelivery(db, smtp.id, async () => 'test')
+  for (const key of [id, smtp.id]) age(db, key)
+  db.expire()
+  const { jobs } = await state()
+  for (const [key, expected] of [
+    [id, listing],
+    [smtp.id, smtp],
+  ] as const) {
+    const row = jobs.find((j: { id: string }) => j.id === key)
+    assert.equal(row.title, expected.title)
+    assert.equal(row.company, expected.company)
+    assert.equal(row.url, '')
+    assert.equal(row.applyUrl, '')
+    assert.equal(row.description, '')
+    assert.ok(row.sentAt)
+    await action(key, 'interview')
+    assert.equal(db.get(key).status, 'interview')
+  }
+})
+test('archived manual reimport saves the new paste, previous work and both URL locks', async (t) => {
+  const db = database(t)
+  const { post, action } = await api(t, db)
+  const p = { ...listing, description: '' }
+  const id = db.add(p)
+  db.add({ ...p, source: 'manual', description: 'Original notes' })
+  ready(db, p)
+  await action(id, 'draft')
+  age(db, id)
+  db.expire()
+  const data = { url: p.url, title: 'New role', company: 'New team', description: 'New text' }
+  const imported = await post('import', data)
+  assert.equal(imported.selected, id)
+  const updated = db.get(id)
+  assert.equal(updated.description, data.description)
+  assert.equal(updated.previousDescription, 'Original notes')
+  assert.equal(updated.title, data.title)
+  assert.equal(updated.source, 'manual')
+  assert.equal(updated.status, 'review')
+  assert.ok(updated.confirmed && updated.staleDraft)
+  assert.equal(updated.draft?.body, 'Edited by me')
+  assert.ok(!allowed(updated, config, true))
+  await action(id, 'sent')
+  const again = await post('import', { ...data, url: p.applyUrl, description: 'Another paste' })
+  assert.equal(again.selected, id)
+  assert.equal(again.existingApplication, true)
+  assert.equal(db.jobs().length, 1)
+  assert.equal(db.get(id).description, data.description)
+})
+test('an archived application warns on reimport and remains locked', async (t) => {
+  const db = database(t)
+  const { post, action } = await api(t, db)
+  const id = db.add(listing)
+  await action(id, 'sent')
+  age(db, id)
+  db.expire()
+  const before = db.get(id)
+  const result = await post('import', {
+    title: 'Another role',
+    url: listing.url,
+    description: 'New details',
+  })
+  assert.equal(result.existingApplication, true)
+  assert.equal(result.selected, id)
+  assert.deepEqual(db.get(id), before)
+})
+test('state and backup hide expired data without writes or a second state traversal', async (t) => {
+  const db = database(t)
+  const { state, backup, post, action } = await api(t, db)
+  const id = db.add(listing)
+  await action(id, 'skip')
+  const untouched = db.add({ ...listing, url: job.url + '2', applyUrl: job.url + '2' })
+  age(db, id)
+  age(db, untouched)
+  const before = db.jobs()
+  const reads = t.mock.method(db, 'jobs')
+  const s = await state()
+  assert.equal(reads.mock.callCount(), 1)
+  const copy = await backup()
+  assert.deepEqual(db.jobs(), before)
+  assert.equal(s.jobs.length, 1)
+  assert.equal(s.jobs[0].status, 'closed')
+  assert.doesNotMatch(
+    JSON.stringify([s.jobs, copy.rows]),
+    /Send your CV|example.org\/apply|React Developer/,
+  )
+  assert.equal(copy.rows.filter((row: { id: string }) => row.id.startsWith('job:')).length, 1)
+  db.expire()
+  assert.equal(db.get(id).revision, s.jobs[0].revision)
+  await post('action', {
+    action: 'sent',
+    id,
+    revision: s.jobs[0].revision,
+    application: { title: 'Saved role', company: 'Saved company' },
+  })
+  assert.equal((await state()).jobs[0].title, 'Saved role')
 })
 test('one-sided bilingual rows preserve question and fact indexes', async (t) => {
   const db = database(t)

@@ -61,6 +61,38 @@ export function invalidate(j: Job) {
 const pastedText = (j: Job) =>
   j.userDescription ?? (j.near && j.origins.includes('manual') ? j.description : '')
 const fingerprint = (key: string) => createHash('sha256').update(key).digest('hex')
+// The dashboard, backups and cleanup use the same redaction and revision.
+// Reading a projected archive must not change the stored job.
+export function currentJob(j: Job): Job | undefined {
+  if (j.source !== 'joonow' || j.archived || Date.now() - j.seen < 86400000) return j
+  const description = pastedText(j)
+  const final = finalState(j)
+  if (!description && !j.confirmed && !final && !j.attempt) return undefined
+  return {
+    ...posting({ source: 'joonow', title: 'Joonow', description }),
+    id: j.id,
+    at: j.at,
+    seen: j.seen,
+    revision: j.revision + 1,
+    origins: j.origins,
+    archived: true,
+    near: j.near,
+    skippedByUser: j.skippedByUser ?? (j.confirmed && j.status === 'skipped'),
+    aliases: [...new Set([...(j.aliasHashes ?? []), ...j.aliases.map(fingerprint)])],
+    history: j.history,
+    status: final ? j.status : 'closed',
+    confirmed: j.confirmed,
+    userDescription: description,
+    previousDescription: j.previousDescription,
+    draft: j.confirmed || final ? j.draft : undefined,
+    receipt: j.receipt,
+    attempt: j.attempt,
+    sentAt: j.sentAt,
+    snapshot: j.snapshot,
+    // Older submissions predate the separate local application record.
+    application: final ? (j.application ?? { title: j.title, company: j.company }) : undefined,
+  }
+}
 export class Store {
   db: DatabaseSync
   constructor(path: string) {
@@ -101,53 +133,38 @@ export class Store {
   }
   expire() {
     for (const j of this.jobs()) {
-      if (
-        j.source !== 'joonow' ||
-        j.archived ||
-        Date.now() - j.seen < 86400000 ||
-        j.status === 'sending'
-      )
-        continue
-      const description = pastedText(j)
-      const final = finalState(j)
-      if (!description && !j.confirmed && !final && !j.attempt) {
-        this.db.prepare('DELETE FROM items WHERE id=?').run('job:' + j.id)
-        continue
-      }
-      // Retain local work and one-way identifiers for duplicate protection, not cached listing fields.
-      this.save({
-        ...posting({ source: 'joonow', title: 'Joonow', description }),
-        id: j.id,
-        at: j.at,
-        seen: j.seen,
-        revision: j.revision,
-        origins: j.origins,
-        archived: true,
-        near: j.near,
-        skippedByUser: j.skippedByUser ?? (j.confirmed && j.status === 'skipped'),
-        aliases: j.aliases.map(fingerprint),
-        history: j.history,
-        status: final ? j.status : 'closed',
-        confirmed: j.confirmed,
-        userDescription: description,
-        draft: j.confirmed || final ? j.draft : undefined,
-        receipt: j.receipt,
-        attempt: j.attempt,
-        sentAt: j.sentAt,
-        snapshot: j.snapshot,
-      })
+      if (j.status === 'sending') continue
+      const current = currentJob(j)
+      if (current === j) continue
+      if (current) this.write('job:' + j.id, current)
+      else this.db.prepare('DELETE FROM items WHERE id=?').run('job:' + j.id)
     }
   }
   add(p: Posting, existing = this.jobs()) {
     let keys = [identity(p.url), identity(p.applyUrl)].filter(Boolean)
     if (!keys.length) keys = ['manual:' + norm(p.company + p.title + p.description)]
     const hashes = keys.map(fingerprint)
-    const old = existing.find((j) => (j.archived ? hashes : keys).some((k) => j.aliases.includes(k)))
+    const old = existing.find(
+      (j) =>
+        (j.archived ? hashes : keys).some((k) => j.aliases.includes(k)) ||
+        (j.aliasHashes && hashes.some((k) => j.aliasHashes!.includes(k))),
+    )
     if (old) {
+      if (finalState(old) && (old.archived || p.source === 'manual')) return old.id
       if (old.archived) {
-        if (finalState(old) || p.source !== old.source) return old.id
         old.archived = false
+        old.aliasHashes = old.aliases
         old.aliases = []
+        if (p.source !== old.source) {
+          // A new paste supersedes the old input, never the saved application draft.
+          if (old.userDescription && old.userDescription !== p.description)
+            old.previousDescription = old.userDescription
+          Object.assign(old, p)
+          old.userDescription = p.source === 'manual' ? p.description : undefined
+          old.confirmed = true
+          if (p.source === 'manual') old.skippedByUser = false
+          invalidate(old)
+        }
       }
       if (old.source === 'joonow') old.userDescription = pastedText(old)
       old.aliases = [...new Set([...old.aliases, ...keys])]
@@ -196,7 +213,14 @@ export class Store {
     return this.read('usage:' + day(), { cost: 0, tokens: 0 })
   }
   dump() {
-    return this.db.prepare("SELECT id,value FROM items WHERE id NOT LIKE 'secret:%'").all()
+    const rows = this.db.prepare("SELECT id,value FROM items WHERE id NOT LIKE 'secret:%'").all()
+    return rows.flatMap((row) => {
+      if (!String(row.id).startsWith('job:')) return [row]
+      const original = JSON.parse(String(row.value))
+      const job = currentJob(original)
+      if (!job) return []
+      return [job === original ? row : { id: row.id, value: JSON.stringify(job) }]
+    })
   }
   restore(rows: { id: string; value: string }[]) {
     this.db.exec('BEGIN IMMEDIATE')

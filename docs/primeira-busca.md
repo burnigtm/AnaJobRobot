@@ -39,16 +39,16 @@ Acesse o [painel de teste](http://127.0.0.1:4451/). Confira se os contadores est
 
 Mantenha os filtros originais, a busca em **Manual** e o envio de email desativado. Caso a interface esteja em inglês, clique em **EN** para mudar para português. Use **Importar vaga** três vezes. Copie cada coluna para um formulário separado, clique em **Importar** e feche os detalhes com **Esc**.
 
-| Campo | Brasil | País indefinido | Somente EUA |
-| --- | --- | --- | --- |
-| Cargo | React Developer | Backend Developer | Software Engineer |
-| Empresa | Estúdio Exemplo | Example Labs | Example West |
-| Local e modalidade | Remoto · Brasil | Remote | Remote · US only |
-| URL | `https://example.org/jobs/react-br` | `https://example.org/jobs/backend` | `https://example.org/jobs/us` |
-| Salário e período | R$ 12.000 por mês | USD 80,000 per year | Deixe em branco |
-| Idioma da vaga | Português | English | English |
+| Campo                  | Brasil                                                                                                  | País indefinido                                      | Somente EUA                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------- |
+| Cargo                  | React Developer                                                                                         | Backend Developer                                    | Software Engineer                  |
+| Empresa                | Estúdio Exemplo                                                                                         | Example Labs                                         | Example West                       |
+| Local e modalidade     | Remoto · Brasil                                                                                         | Remote                                               | Remote · US only                   |
+| URL                    | `https://example.org/jobs/react-br`                                                                     | `https://example.org/jobs/backend`                   | `https://example.org/jobs/us`      |
+| Salário e período      | R$ 12.000 por mês                                                                                       | USD 80,000 per year                                  | Deixe em branco                    |
+| Idioma da vaga         | Português                                                                                               | English                                              | English                            |
 | Descrição e instruções | Vaga CLT para desenvolvimento de interfaces com React e TypeScript. Candidatura pelo portal da empresa. | Build APIs in Node.js. Apply on the company website. | US only. Experience building APIs. |
-| Resultado esperado | **Nova** | **Revisar** | **Ignorada** |
+| Resultado esperado     | **Nova**                                                                                                | **Revisar**                                          | **Ignorada**                       |
 
 ![Painel com duas vagas abertas, uma para revisar e nenhuma enviada](images/guia-painel.png)
 
@@ -66,13 +66,13 @@ Abra **Backend Developer**. A vaga é remota, mas o anúncio não diz se a empre
 
 As sete fontes vêm ativadas. Para testar só a busca, clique em **Buscar vagas** antes de configurar a chave da DeepSeek. Com o perfil confirmado e a chave cadastrada, uma busca pode gerar várias chamadas pagas. Com o envio automático ativado, também pode enviar candidaturas que cumpram os critérios.
 
-| Fonte | Ajuste em Configurações | Resultado esperado |
-| --- | --- | --- |
-| Backend Brasil e Front-End Brasil | Desative a fonte que não quiser consultar | Cada consulta traz até 40 itens em aberto por repositório, incluindo pull requests que o aplicativo descarta. Confira as instruções do anunciante. |
-| Joonow | Ajuste o termo inicial `desenvolvedor` | Consultas para o Brasil e trabalho remoto internacional. Se faltar a descrição, abra o anúncio original e cole o texto na vaga. Após 24 horas sem atualização, o anúncio expira. Encontre descrições coladas e rascunhos salvos em **Vagas → Encerrada**, na fonte Joonow. Você pode copiar o conteúdo, mas o envio fica bloqueado. |
-| Greenhouse e Lever | O aplicativo consulta `stone` e `ciandt` por padrão. Substitua ou acrescente códigos de empresas. | Cada serviço aceita até 12 códigos separados por vírgula. O aplicativo solicita até 80 resultados por empresa no Lever. |
-| Gupy e Sólides | Ajuste o termo compartilhado ou clique em **Portal** ao lado da fonte | A busca retorna links para concluir a candidatura no site da empresa. |
-| LinkedIn e outros sites | Clique em **Importar vaga** e cole a descrição completa e o link | O link sozinho não baixa o texto. Vagas importadas manualmente ficam fora do envio automático. |
+| Fonte                             | Ajuste em Configurações                                                                           | Resultado esperado                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend Brasil e Front-End Brasil | Desative a fonte que não quiser consultar                                                         | Cada consulta traz até 40 itens em aberto por repositório, incluindo pull requests que o aplicativo descarta. Confira as instruções do anunciante.                                                                                                                                                                                  |
+| Joonow                            | Ajuste o termo inicial `desenvolvedor`                                                            | Consultas para o Brasil e trabalho remoto internacional. Se faltar a descrição, abra o anúncio original e cole o texto na vaga. Após 24 horas sem atualização, o anúncio expira. Encontre descrições coladas e rascunhos salvos em **Vagas → Encerrada**, na fonte Joonow. Você pode copiar o conteúdo, mas o envio fica bloqueado. |
+| Greenhouse e Lever                | O aplicativo consulta `stone` e `ciandt` por padrão. Substitua ou acrescente códigos de empresas. | Cada serviço aceita até 12 códigos separados por vírgula. O aplicativo solicita até 80 resultados por empresa no Lever.                                                                                                                                                                                                             |
+| Gupy e Sólides                    | Ajuste o termo compartilhado ou clique em **Portal** ao lado da fonte                             | A busca retorna links para concluir a candidatura no site da empresa.                                                                                                                                                                                                                                                               |
+| LinkedIn e outros sites           | Clique em **Importar vaga** e cole a descrição completa e o link                                  | O link sozinho não baixa o texto. Vagas importadas manualmente ficam fora do envio automático.                                                                                                                                                                                                                                      |
 
 Os números ao lado das fontes correspondem à última busca. Eles podem incluir anúncios que o aplicativo agrupou ou ignorou. Uma falha em uma fonte não interrompe as demais. Em **Vagas**, filtre a lista por texto, fonte, status, modalidade ou idioma. Para mudar os critérios de seleção, edite o **Perfil**.
 
@@ -98,11 +98,17 @@ Os números ao lado das fontes correspondem à última busca. Eles podem incluir
 
 ## Escolher como se candidatar
 
-| Caminho | Ação | Como confirmar |
-| --- | --- | --- |
-| Portal da empresa | Clique em **Abrir vaga**, preencha o formulário e envie no site. | Depois da confirmação no portal, clique em **Marcar como enviada** para atualizar o histórico local. |
-| Email manual | Configure o email conforme as etapas abaixo. Confira destinatário, assunto, mensagem e PDF. Clique em **Enviar** e confirme. | O aplicativo registra a aceitação do servidor SMTP. A entrega na caixa de entrada depende do serviço de email. |
-| Email automático | Ative as duas opções de envio e informe os endereços exatos autorizados. | Confira mensagens aceitas em **Candidaturas**. Procure tentativas incertas em **Revisão** ou **Vagas**. |
+| Caminho           | Ação                                                                                                                         | Como confirmar                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Portal da empresa | Clique em **Abrir vaga**, preencha o formulário e envie no site.                                                             | Depois da confirmação no portal, clique em **Marcar como enviada** para atualizar o histórico local.           |
+| Email manual      | Configure o email conforme as etapas abaixo. Confira destinatário, assunto, mensagem e PDF. Clique em **Enviar** e confirme. | O aplicativo registra a aceitação do servidor SMTP. A entrega na caixa de entrada depende do serviço de email. |
+| Email automático  | Ative as duas opções de envio e informe os endereços exatos autorizados.                                                     | Confira mensagens aceitas em **Candidaturas**. Procure tentativas incertas em **Revisão** ou **Vagas**.        |
+
+**Já se candidatou e a vaga encerrou?** Abra **Vagas → Encerrada**, selecione a vaga e clique em **Marcar como enviada**. O aplicativo registra a candidatura localmente e evita outro envio se a vaga voltar. A análise, a edição e o envio ficam bloqueados para vagas encerradas. Registre entrevistas e propostas em **Candidaturas**.
+
+**Histórico da Joonow.** Após 24 horas sem atualização, o aplicativo remove o anúncio armazenado e os links. O histórico mantém o cargo e a empresa registrados ao marcar a candidatura como enviada ou ao tentar enviar o email. Para registrar uma candidatura anterior em uma vaga arquivada, abra **Dados para registrar uma candidatura já enviada** e informe o cargo e a empresa. Nos arquivos antigos sem esses dados, aparece o assunto salvo ou um identificador curto.
+
+**Para reutilizar uma vaga expirada**, confirme primeiro se a empresa ainda aceita candidaturas. Clique em **Importar vaga**, informe a mesma URL e cole a descrição atual. Se ainda não houve envio, a vaga arquivada volta para **Revisão** como importação manual. Abra **Descrição anterior salva** para comparar o texto anterior caso tenha mudado. Confira o rascunho salvo antes de confirmá-lo. Se já houver uma candidatura enviada ou uma tentativa de envio sem confirmação, o aplicativo bloqueia a nova importação e mantém o texto no formulário.
 
 **Teste com uma caixa que você controla.** O teste envia um email real com o currículo em anexo. Use dados fictícios e um endereço seu como destinatário.
 
@@ -119,15 +125,15 @@ Em **Candidaturas**, registre **Entrevista**, **Proposta** ou **Recusada**. O st
 
 ## Resolver problemas
 
-| Sintoma | O que verificar |
-| --- | --- |
-| A lista está vazia | Confira as fontes ativas, os códigos das empresas e o filtro **Ignorada**. Limpe a busca por texto e revise os cargos aceitos no **Perfil**. |
-| Não foi possível verificar as informações da IA | Com os mesmos dados, o aplicativo não repete a análise automaticamente. Confira a vaga e o perfil. Clique em **Analisar com DeepSeek** para uma nova tentativa paga. |
-| O rascunho não aparece | Confira a confirmação do perfil, a descrição da vaga, a chave, o saldo do orçamento e os filtros. Uma vaga reaberta pode continuar fora dos critérios obrigatórios. |
-| A nota é alta, mas a vaga exige revisão | Leia os avisos. Uma etapa no portal, pergunta salarial, tradução, conflito de localização ou instrução especial pode exigir sua participação. |
-| O botão de envio não aparece ou está bloqueado | Confira o envio real, senha, remetente e destinatário, rascunho salvo, atualização da vaga, pausa e limite diário. Respeite o bloqueio de tentativas anteriores. |
-| Fechei a aba | Reabra o painel local. **Pausar** suspende novas buscas agendadas e envios. Uma solicitação em andamento pode terminar. **Configurações → Encerrar** fecha o serviço. |
-| O aplicativo não inicia | Consulte `%LOCALAPPDATA%\AnaJobRobot\startup.log`. As portas padrão são 4381 e 4382. Use apenas uma instância por base de dados. |
+| Sintoma                                         | O que verificar                                                                                                                                                       |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A lista está vazia                              | Confira as fontes ativas, os códigos das empresas e o filtro **Ignorada**. Limpe a busca por texto e revise os cargos aceitos no **Perfil**.                          |
+| Não foi possível verificar as informações da IA | Com os mesmos dados, o aplicativo não repete a análise automaticamente. Confira a vaga e o perfil. Clique em **Analisar com DeepSeek** para uma nova tentativa paga.  |
+| O rascunho não aparece                          | Confira a confirmação do perfil, a descrição da vaga, a chave, o saldo do orçamento e os filtros. Uma vaga reaberta pode continuar fora dos critérios obrigatórios.   |
+| A nota é alta, mas a vaga exige revisão         | Leia os avisos. Uma etapa no portal, pergunta salarial, tradução, conflito de localização ou instrução especial pode exigir sua participação.                         |
+| O botão de envio não aparece ou está bloqueado  | Confira o envio real, senha, remetente e destinatário, rascunho salvo, atualização da vaga, pausa e limite diário. Respeite o bloqueio de tentativas anteriores.      |
+| Fechei a aba                                    | Reabra o painel local. **Pausar** suspende novas buscas agendadas e envios. Uma solicitação em andamento pode terminar. **Configurações → Encerrar** fecha o serviço. |
+| O aplicativo não inicia                         | Consulte `%LOCALAPPDATA%\AnaJobRobot\startup.log`. As portas padrão são 4381 e 4382. Use apenas uma instância por base de dados.                                      |
 
 **Antes de atualizar**, use **Configurações → Dados locais → Backup**. Proteja o JSON exportado, pois ele contém dados pessoais. Encerre o aplicativo, substitua a pasta portátil ou compile o código novamente e reabra. A base fica em `%LOCALAPPDATA%\AnaJobRobot`, salvo se você definir `ANA_HOME`.
 

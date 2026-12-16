@@ -18,7 +18,7 @@ import {
 import { analyze } from './ai'
 import { collect } from './sources'
 import { secret, saveSecrets } from './vault'
-import { Store, invalidate, version } from './store'
+import { Store, currentJob, invalidate, version } from './store'
 import { attempts, allowed, deliver, holdRepeatRecipient } from './delivery'
 import { extract, renderPDF } from './docs'
 
@@ -138,8 +138,20 @@ export function createApp(
         )
     }
   function state(): State {
-    db.expire()
-    const jobs = db.jobs()
+    const jobs = db.jobs().flatMap((row) => {
+      const j = currentJob(row)
+      if (!j) return []
+      if (j.archived && finalState(j)) {
+        // Archives created by older versions may have already lost their role.
+        j.title =
+          j.application?.title ||
+          j.snapshot?.draft.subject ||
+          j.draft?.subject ||
+          'Joonow · ' + j.id.slice(0, 8)
+        j.company = j.application?.company || ''
+      }
+      return [j]
+    })
     return {
       session,
       jobs,
@@ -264,15 +276,14 @@ export function createApp(
   })
   app.get('/api/state', async () => state())
   app.get('/api/backup', async (_, reply) => {
-    db.expire()
     return reply
       .header('Content-Disposition', 'attachment; filename="AnaJobRobot-backup.json"')
       .send({ format: 1, rows: db.dump() })
   })
   app.get('/api/pdf/:id/:kind', async (req, reply) => {
     const { id, kind } = req.params as any,
-      j = db.get(id)
-    if (!j.draft) throw Error('missing')
+      j = currentJob(db.get(id))
+    if (!j?.draft) throw Error('missing')
     return reply
       .header(
         'Content-Disposition',
@@ -345,14 +356,20 @@ export function createApp(
         })
         .parse(b)
       if (p.url && !safeLink(p.url)) throw Error('format')
+      db.expire()
       let id = db.add(posting(p)),
         j = db.get(id)
       if (j.status === 'new') classify(j)
-      return { ...state(), selected: id }
+      return { ...state(), selected: id, existingApplication: finalState(j) }
     } else if (cmd === 'action') {
-      db.expire()
-      const j = db.get(b.id)
-      if (j.status === 'closed') throw Error('blocked')
+      const j = currentJob(db.get(b.id))
+      if (!j) throw Error('missing')
+      if (
+        j.status === 'closed' &&
+        b.action !== 'sent' &&
+        !(j.sentAt && ['interview', 'offer', 'rejected'].includes(b.action))
+      )
+        throw Error('blocked')
       if (j.revision !== b.revision) throw Error('stale')
       if (b.action === 'send' || b.action === 'analyze') {
         if (b.action === 'analyze' && running) throw Error('busy')
@@ -372,6 +389,13 @@ export function createApp(
       } else {
         if (j.status === 'sending') throw Error('busy')
         if (b.action === 'sent') {
+          if (j.source === 'joonow' && !j.application) {
+            if (!j.archived) j.application = { title: j.title, company: j.company }
+            else if (b.application)
+              j.application = z
+                .object({ title: z.string().trim().max(250), company: z.string().trim().max(250) })
+                .parse(b.application)
+          }
           j.status = 'sent'
           j.sentAt ??= Date.now()
           j.receipt ??= 'manual'
