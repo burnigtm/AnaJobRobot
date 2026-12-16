@@ -238,7 +238,7 @@ export function Preferences({
                     {sources[k]}
                   </label>
                   <div className="spacer" />
-                  <small>{s.health[k]?.error || s.health[k]?.count || '—'}</small>
+                  <small>{s.health[k]?.error || (s.health[k]?.count ?? '—')}</small>
                   {['gupy', 'solides'].includes(k) && (
                     <a
                       target="_blank"

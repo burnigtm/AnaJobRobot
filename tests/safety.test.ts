@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { posting, defaults, evaluate, recipient, identity } from '../src/core'
 import { Store, version } from '../src/store'
 import { allowed } from '../src/delivery'
-import { secret, saveSecret } from '../src/vault'
+import { secret, saveSecrets } from '../src/vault'
 import { validateMatch } from '../src/validation'
 import { createApp } from '../src/app'
 const p = posting({
@@ -77,11 +77,13 @@ test('reject remote exclusions and avoid incidental eligibility claims', () => {
   )
   assert.equal(identity('javascript:void(0)'), '')
 })
-test('DPAPI round-trip with a synthetic credential and secret-free backup', () => {
+test('DPAPI round-trip with a synthetic credential and secret-free backup', async () => {
   const db = new Store(':memory:')
-  saveSecret(db, 'api', 'fake-test-credential')
+  const saving = saveSecrets(db, { api: 'fake-test-credential' })
+  assert.equal(db.read('secret:api', ''), '')
+  await saving
   assert.notEqual(db.read('secret:api', ''), 'fake-test-credential')
-  assert.equal(secret(db, 'api'), 'fake-test-credential')
+  assert.equal(await secret(db, 'api'), 'fake-test-credential')
   assert.equal(db.dump().length, 0)
   db.close()
 })

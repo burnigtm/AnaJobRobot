@@ -100,6 +100,7 @@ export function posting(v: Partial<Posting> & Pick<Posting, 'title'>): Posting {
   return data
 }
 export type Posting = {
+  board?: string
   title: string
   source: Source
   url: string
@@ -149,6 +150,14 @@ export type Job = Posting & {
   version?: string
   revision: number
   confirmed?: boolean
+  staleDraft?: boolean
+  failedVersion?: string
+  userDescription?: string
+  previousDescription?: string
+  application?: Pick<Posting, 'title' | 'company'>
+  archived?: boolean
+  aliasHashes?: string[]
+  skippedByUser?: boolean
   history: string[]
   snapshot?: { name: string; email: string; draft: Draft }
   error?: string
@@ -208,14 +217,18 @@ export function evaluate(j: Posting, c: Settings) {
     preferred: split(c.preferred).filter(has),
   }
 }
-export function profileLines(s: string, lang: string) {
+// Index the bilingual rows once, before projecting either language.
+export function profileRows(s: string) {
   return s
     .split('\n')
-    .map((x) => {
-      let a = x.split('||')
-      return (lang === 'en' ? a[1] || a[0] : a[0]).trim()
+    .map((line) => {
+      const [pt, en = ''] = line.split('||').map((part) => part.trim())
+      return { pt, en }
     })
-    .filter(Boolean)
+    .filter((row) => row.pt || row.en)
+}
+export function profileLines(s: string, lang: string) {
+  return profileRows(s).map(({ pt, en }) => (lang === 'en' ? en || pt : pt))
 }
 export const mailRE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
 export function recipient(j: Posting) {

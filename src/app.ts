@@ -13,14 +13,13 @@ import {
   finalState,
   posting,
   safeLink,
-  split,
   sources,
 } from './core'
 import { analyze } from './ai'
 import { collect } from './sources'
-import { secret, saveSecret } from './vault'
-import { Store, version } from './store'
-import { attempts, allowed, deliver } from './delivery'
+import { secret, saveSecrets } from './vault'
+import { Store, currentJob, invalidate, version } from './store'
+import { attempts, allowed, deliver, holdRepeatRecipient } from './delivery'
 import { extract, renderPDF } from './docs'
 
 export type Health = Partial<Record<Source, { time: number; count: number; error?: string }>>
@@ -101,7 +100,8 @@ export function createApp(
     host = '127.0.0.1:' + port
   let running = '',
     message = '',
-    busy = false
+    busy = false,
+    saving = false
   let health = db.read<Health>('sources', {})
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
@@ -137,15 +137,21 @@ export function createApp(
           reply.type(type).send(readFileSync(join(root, name))),
         )
     }
-  function expire() {
-    for (const j of db.jobs())
-      if (j.source === 'joonow' && Date.now() - j.seen >= 86400000 && !finalState(j))
-        db.db.prepare('DELETE FROM items WHERE id=?').run('job:' + j.id)
-  }
   function state(): State {
-    const jobs = db
-      .jobs()
-      .filter((j) => j.source !== 'joonow' || Date.now() - j.seen < 86400000 || finalState(j))
+    const jobs = db.jobs().flatMap((row) => {
+      const j = currentJob(row)
+      if (!j) return []
+      if (j.archived && finalState(j)) {
+        // Archives created by older versions may have already lost their role.
+        j.title =
+          j.application?.title ||
+          j.snapshot?.draft.subject ||
+          j.draft?.subject ||
+          'Joonow · ' + j.id.slice(0, 8)
+        j.company = j.application?.company || ''
+      }
+      return [j]
+    })
     return {
       session,
       jobs,
@@ -168,14 +174,14 @@ export function createApp(
     db.save(j)
   }
   async function scan() {
-    if (running || busy) return
+    if (running || busy || saving) return
     const c = db.settings()
     if (c.paused) throw Error('paused')
     running = 'search'
     message = ''
     db.write('lastRun', Date.now())
     try {
-      expire()
+      db.expire()
       const refreshed = new Set<string>()
       await Promise.all(
         c.enabled.map(async (source) => {
@@ -196,10 +202,11 @@ export function createApp(
                     j.source === source &&
                     !ids.has(j.id) &&
                     (source === 'greenhouse'
-                      ? split(c.greenhouse).includes(j.company)
-                      : posts.length < 40) &&
+                      ? j.board && posts.boards?.includes(j.board)
+                      : posts.complete) &&
                     !finalState(j)
                   ) {
+                    if (j.confirmed && j.status === 'skipped') j.skippedByUser = true
                     j.status = 'closed'
                     db.save(j)
                   }
@@ -216,40 +223,40 @@ export function createApp(
         }),
       )
       if (!c.verified || !db.read('secret:api', '')) return
-      const key = secret(db, 'api')
+      const credential = db.read('secret:api', '')
+      const key = await secret(db, 'api')
       for (const row of db.jobs().sort((a, b) => b.at - a.at)) {
         const settings = db.settings()
-        if (settings.paused || !settings.verified) break
-        let j = db.get(row.id)
-        if (
-          (j.source !== 'manual' && !refreshed.has(j.id)) ||
-          !['new', 'review', 'ready'].includes(j.status) ||
-          !j.description ||
-          (!settings.enabled.includes(j.source) && j.source !== 'manual')
-        )
-          continue
+        if (settings.paused || !settings.verified || saving || db.read('secret:api', '') !== credential)
+          break
         try {
+          let j = db.get(row.id)
+          if (
+            j.staleDraft ||
+            j.failedVersion === version(j, settings) ||
+            (j.source !== 'manual' && !refreshed.has(j.id)) ||
+            !['new', 'review', 'ready'].includes(j.status) ||
+            !j.description ||
+            (!settings.enabled.includes(j.source) && j.source !== 'manual')
+          )
+            continue
           running = 'ai'
           await analyze(db, j.id, key)
           j = db.get(j.id)
+          if (holdRepeatRecipient(db, j)) continue
           if (
+            !saving &&
             refreshed.has(j.id) &&
             allowed(j, db.settings(), true) &&
             attempts(db) < db.settings().limit &&
             db.read('secret:mail', '')
           ) {
             running = 'send'
-            await deliver(db, j.id, j.revision, secret(db, 'mail'), true)
+            await deliver(db, j.id, j.revision, await secret(db, 'mail'), true)
           }
         } catch (e) {
           message = reason(e)
-          if (message === 'evidence') {
-            j = db.get(j.id)
-            j.status = 'review'
-            j.error = message
-            db.save(j)
-            continue
-          }
+          if (['evidence', 'blocked', 'stale', 'missing', 'duplicate'].includes(message)) continue
           break
         }
       }
@@ -258,7 +265,7 @@ export function createApp(
     }
   }
   const timer = setInterval(() => {
-    expire()
+    db.expire()
     const c = db.settings()
     if (c.interval && !c.paused && Date.now() - db.read('lastRun', 0) >= 60000 * c.interval)
       void scan().catch((e) => (message = reason(e)))
@@ -268,15 +275,15 @@ export function createApp(
     clearInterval(timer)
   })
   app.get('/api/state', async () => state())
-  app.get('/api/backup', async (_, reply) =>
-    reply
+  app.get('/api/backup', async (_, reply) => {
+    return reply
       .header('Content-Disposition', 'attachment; filename="AnaJobRobot-backup.json"')
-      .send({ format: 1, rows: db.dump() }),
-  )
+      .send({ format: 1, rows: db.dump() })
+  })
   app.get('/api/pdf/:id/:kind', async (req, reply) => {
     const { id, kind } = req.params as any,
-      j = db.get(id)
-    if (!j.draft) throw Error('missing')
+      j = currentJob(db.get(id))
+    if (!j?.draft) throw Error('missing')
     return reply
       .header(
         'Content-Disposition',
@@ -290,21 +297,33 @@ export function createApp(
       b = req.body as any
     if (cmd === 'settings') {
       const c = check(b.settings)
-      if (b.api !== undefined) saveSecret(db, 'api', String(b.api).trim())
-      if (b.mail !== undefined) saveSecret(db, 'mail', String(b.mail))
+      if (saving) throw Error('busy')
+      if (b.api !== undefined || b.mail !== undefined) {
+        if (busy || running === 'send') throw Error('busy')
+        const before = db.settings()
+        saving = true
+        try {
+          await saveSecrets(db, {
+            api: b.api === undefined ? undefined : String(b.api).trim(),
+            mail: b.mail === undefined ? undefined : String(b.mail),
+          })
+          const current = db.settings()
+          if (before.paused !== current.paused) c.paused = current.paused
+          if (before.locale !== current.locale) c.locale = current.locale
+        } finally {
+          saving = false
+        }
+      }
       db.write('settings', c)
       for (const j of db.jobs())
-        if (!finalState(j) && j.status !== 'closed' && j.version !== version(j, c)) {
-          if (j.status === 'skipped' && j.confirmed) continue
-          Object.assign(j, {
-            draft: undefined,
-            version: undefined,
-            score: undefined,
-            reason: undefined,
-            confirmed: false,
-            error: undefined,
-          })
-          classify(j)
+        if (
+          !finalState(j) &&
+          j.status !== 'closed' &&
+          (j.version ?? j.failedVersion) !== version(j, c)
+        ) {
+          invalidate(j)
+          if (j.confirmed) db.save(j)
+          else classify(j)
         }
       message = ''
     } else if (cmd === 'pause') {
@@ -337,26 +356,46 @@ export function createApp(
         })
         .parse(b)
       if (p.url && !safeLink(p.url)) throw Error('format')
+      db.expire()
       let id = db.add(posting(p)),
         j = db.get(id)
       if (j.status === 'new') classify(j)
-      return { ...state(), selected: id }
+      return { ...state(), selected: id, existingApplication: finalState(j) }
     } else if (cmd === 'action') {
-      const j = db.get(b.id)
+      const j = currentJob(db.get(b.id))
+      if (!j) throw Error('missing')
+      if (
+        j.status === 'closed' &&
+        b.action !== 'sent' &&
+        !(j.sentAt && ['interview', 'offer', 'rejected'].includes(b.action))
+      )
+        throw Error('blocked')
       if (j.revision !== b.revision) throw Error('stale')
       if (b.action === 'send' || b.action === 'analyze') {
         if (b.action === 'analyze' && running) throw Error('busy')
-        if (busy) throw Error('busy')
+        if (busy || saving) throw Error('busy')
         busy = true
         try {
-          if (b.action === 'send') await deliver(db, j.id, j.revision, secret(db, 'mail'), false)
-          else await analyze(db, j.id, secret(db, 'api'))
+          if (b.action === 'send') await deliver(db, j.id, j.revision, await secret(db, 'mail'), false)
+          else {
+            const key = await secret(db, 'api')
+            if (db.get(j.id).revision !== j.revision) throw Error('stale')
+            await analyze(db, j.id, key)
+            holdRepeatRecipient(db, db.get(j.id))
+          }
         } finally {
           busy = false
         }
       } else {
         if (j.status === 'sending') throw Error('busy')
         if (b.action === 'sent') {
+          if (j.source === 'joonow' && !j.application) {
+            if (!j.archived) j.application = { title: j.title, company: j.company }
+            else if (b.application)
+              j.application = z
+                .object({ title: z.string().trim().max(250), company: z.string().trim().max(250) })
+                .parse(b.application)
+          }
           j.status = 'sent'
           j.sentAt ??= Date.now()
           j.receipt ??= 'manual'
@@ -364,9 +403,11 @@ export function createApp(
         else if (finalState(j)) throw Error('blocked')
         else if (b.action === 'skip') {
           j.status = 'skipped'
+          j.skippedByUser = true
           j.confirmed = true
         } else if (b.action === 'review') {
           j.status = 'review'
+          j.skippedByUser = false
           j.confirmed = true
         } else if (b.action === 'draft' && j.draft) {
           j.draft = z
@@ -379,6 +420,9 @@ export function createApp(
               answers: z.string(),
             })
             .parse(b.draft)
+          j.version = version(j, db.settings())
+          j.staleDraft = false
+          j.skippedByUser = false
           j.confirmed = true
           j.status = 'review'
         } else throw Error('blocked')
@@ -386,7 +430,7 @@ export function createApp(
         db.save(j)
       }
     } else if (cmd === 'restore' || cmd === 'clear') {
-      if (running || busy) throw Error('busy')
+      if (running || busy || saving) throw Error('busy')
       if (cmd === 'restore') {
         const backup = z
           .object({
@@ -414,7 +458,7 @@ export function createApp(
       health = db.read<Health>('sources', {})
       message = ''
     } else if (cmd === 'stop') {
-      if (busy || running) throw Error('busy')
+      if (busy || running || saving) throw Error('busy')
       setTimeout(() => shutdown?.(), 300)
     } else throw Error('missing')
     return state()

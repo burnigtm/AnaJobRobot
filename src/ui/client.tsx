@@ -553,7 +553,14 @@ function App() {
                 onSubmit={async (e) => {
                   e.preventDefault()
                   let result = await run('import', Object.fromEntries(new FormData(e.currentTarget)))
-                  if (result) open(result.selected)
+                  if (result?.existingApplication)
+                    notify(
+                      t(
+                        'Já existe uma candidatura ou tentativa para este link. Confira Vagas. O texto não foi importado.',
+                        'An application or delivery attempt already exists for this link. Check Jobs. Your text was not imported.',
+                      ),
+                    )
+                  else if (result) open(result.selected)
                 }}
               >
                 {[
@@ -598,7 +605,16 @@ function App() {
 }
 function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; busy: boolean }) {
   const [d, edit] = useState(j.draft)
-  const act = (action: string) => run('action', { id: j.id, revision: j.revision, action, draft: d })
+  const locked = finalState(j) || j.status === 'closed'
+  const [application, setApplication] = useState({ title: '', company: '' })
+  const act = (action: string) =>
+    run('action', {
+      id: j.id,
+      revision: j.revision,
+      action,
+      draft: d,
+      application: action === 'sent' && j.archived ? application : undefined,
+    })
   const changed = JSON.stringify(j.draft) !== JSON.stringify(d)
   return (
     <div className="pad">
@@ -607,7 +623,23 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
         {j.score !== undefined && <b>{j.score}%</b>} {j.company} · {sources[j.source]}
       </div>
       <p>{[j.location, j.pay, j.posted?.slice(0, 10)].filter(Boolean).join(' · ')}</p>
-      {j.source === 'joonow' && (
+      {j.archived && (
+        <p className="flag">
+          {t(
+            'O anúncio da Joonow expirou. Seu trabalho salvo continua disponível para consulta.',
+            'The Joonow listing expired. You can still read and copy your saved work.',
+          )}
+        </p>
+      )}
+      {j.staleDraft && !locked && (
+        <p className="flag">
+          {t(
+            'A vaga ou suas preferências mudaram. Confira o destinatário, o currículo e o email antes de confirmar o rascunho. O envio continua manual.',
+            'The job or your preferences changed. Check the recipient, CV and email before confirming this draft. Sending remains manual.',
+          )}
+        </p>
+      )}
+      {j.source === 'joonow' && !j.archived && (
         <p>
           <a href="https://www.joonow.com" target="_blank" rel="noreferrer">
             {t('Vagas via Joonow', 'Jobs via Joonow')}
@@ -632,14 +664,14 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
             {t('Abrir vaga', 'Open job')}
           </a>
         )}
-        {!finalState(j) && !d && j.description && j.status !== 'closed' && (
+        {!locked && !d && j.description && (
           <button className="primary" disabled={busy} onClick={() => act('analyze')}>
             {busy ? <LoaderCircle className="spin" /> : <FileText />}
             {t('Analisar com DeepSeek', 'Analyze with DeepSeek')}
           </button>
         )}
       </div>
-      {!j.description && !finalState(j) && (
+      {!j.description && !locked && (
         <form
           onSubmit={async (e) => {
             e.preventDefault()
@@ -658,6 +690,12 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
           </label>
           <button disabled={busy}>{t('Salvar descrição', 'Save description')}</button>
         </form>
+      )}
+      {j.previousDescription && (
+        <details>
+          <summary>{t('Descrição anterior salva', 'Previous saved description')}</summary>
+          <p className="pre">{j.previousDescription}</p>
+        </details>
       )}
       {j.description && (
         <details open={!d}>
@@ -688,16 +726,18 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
               </span>
               <textarea
                 rows={['to', 'subject'].includes(k) ? 1 : k === 'cv' ? 8 : 4}
-                readOnly={finalState(j)}
+                readOnly={locked}
                 value={d[k]}
                 onChange={(e) => edit({ ...d, [k]: e.target.value })}
               />
             </label>
           ))}
           <div className="flex wrap">
-            {changed ? (
+            {!locked && (changed || j.staleDraft) ? (
               <button className="primary" disabled={busy} onClick={() => act('draft')}>
-                {t('Salvar rascunho', 'Save draft')}
+                {j.staleDraft
+                  ? t('Confirmar rascunho', 'Confirm draft')
+                  : t('Salvar rascunho', 'Save draft')}
               </button>
             ) : (
               <>
@@ -707,7 +747,7 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
                     {k === 'cv' ? 'CV' : t('Carta', 'Letter')} PDF
                   </a>
                 ))}
-                {!finalState(j) && c.live && d.to && (
+                {!locked && j.status !== 'skipped' && c.live && d.to && (
                   <button
                     className="primary"
                     disabled={busy || c.paused}
@@ -724,8 +764,34 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
           </div>
         </>
       )}
+      {j.archived && j.status === 'closed' && (
+        <details>
+          <summary>
+            {t(
+              'Dados para registrar uma candidatura já enviada',
+              'Details for recording a previous application',
+            )}
+          </summary>
+          <label>
+            {t('Cargo (opcional)', 'Role (optional)')}
+            <input
+              maxLength={250}
+              value={application.title}
+              onChange={(e) => setApplication({ ...application, title: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('Empresa (opcional)', 'Company (optional)')}
+            <input
+              maxLength={250}
+              value={application.company}
+              onChange={(e) => setApplication({ ...application, company: e.target.value })}
+            />
+          </label>
+        </details>
+      )}
       <div className="flex wrap actions">
-        {!finalState(j) && (
+        {!locked && (
           <button disabled={busy} onClick={() => act(j.status === 'skipped' ? 'review' : 'skip')}>
             {j.status === 'skipped' ? t('Reabrir', 'Reopen') : t('Ignorar', 'Skip')}
           </button>

@@ -1,5 +1,15 @@
 # AnaJobRobot no Windows
 
+**Primeiro acesso?** Siga o [passo a passo com imagens](docs/primeira-busca.md) para testar três vagas fictícias sem chave de IA e sem enviar candidaturas. [English walkthrough](docs/first-search.md).
+
+| Quero…                                  | Onde encontrar                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| Usar o código que baixei do GitHub      | [Instalação e teste isolado](docs/primeira-busca.md#iniciar-no-windows)         |
+| Entender os números do painel           | [Três vagas de exemplo](docs/primeira-busca.md#testar-três-vagas)               |
+| Gerar um currículo com a DeepSeek       | [Preparação dos documentos](docs/primeira-busca.md#preparar-uma-candidatura)    |
+| Controlar os envios                     | [Portal, email e automação](docs/primeira-busca.md#escolher-como-se-candidatar) |
+| Resolver um problema ou restaurar dados | [Soluções](docs/primeira-busca.md#resolver-problemas)                           |
+
 ## Primeiros passos
 
 1. Extraia o pacote inteiro e abra **Start AnaJobRobot.cmd**. O painel abre em http://127.0.0.1:4381. Se você baixou o código do GitHub, instale o Node.js 22.18 ou mais recente da série 22, execute `npm ci` e `npm run build` no Windows x64 e abra o arquivo de inicialização.

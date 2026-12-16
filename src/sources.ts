@@ -12,7 +12,15 @@ const clean = (v: unknown) =>
     .trim()
     .slice(0, 18000)
 const join = (...a: any[]) => a.filter(Boolean).join(' · ')
-export function parseSource(source: Source, data: any, board = ''): Posting[] {
+const pageSize = 40
+export type Batch = Posting[] & { complete?: boolean; boards?: string[] }
+function expired(value: unknown) {
+  if (typeof value !== 'string' || !value.trim()) return false
+  const end = Date.parse(value.trim())
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
+  return Number.isFinite(end) && Date.now() >= end + (dateOnly ? 86400000 : 0)
+}
+export function parseSource(source: Source, data: any, board = ''): Batch {
   let rows: any[] =
     source === 'greenhouse'
       ? data.jobs
@@ -24,12 +32,13 @@ export function parseSource(source: Source, data: any, board = ''): Posting[] {
             ? data.vagas
             : data
   if (!Array.isArray(rows)) throw Error('format')
-  return rows
+  const complete = rows.length < pageSize
+  const jobs = rows
     .filter(
       (x) =>
         !x.pull_request &&
         x.state !== 'closed' &&
-        !(Date.parse(x.applicationDeadline || x.validThrough) + 86400000 < Date.now()),
+        !expired(x.application_deadline || x.applicationDeadline || x.validThrough),
     )
     .map((x) => {
       switch (source) {
@@ -37,6 +46,7 @@ export function parseSource(source: Source, data: any, board = ''): Posting[] {
           return posting({
             source,
             title: x.title,
+            board,
             company: x.company_name || board,
             location: x.location?.name || '',
             description: clean(x.content),
@@ -114,6 +124,9 @@ export function parseSource(source: Source, data: any, board = ''): Posting[] {
       }
     })
     .filter((j) => j.url && j.title)
+  if (source === 'backend' || source === 'frontend') return Object.assign(jobs, { complete })
+  if (source === 'greenhouse' && board) return Object.assign(jobs, { boards: [board] })
+  return jobs
 }
 async function request(url: string, opts: RequestInit = {}) {
   const r = await fetch(url, { signal: AbortSignal.timeout(30000), ...opts })
@@ -168,7 +181,7 @@ async function candidate(source: 'gupy' | 'solides', query: string) {
   })
   return parseSource(source, JSON.parse(res.content[0].text))
 }
-export async function collect(source: Source, c: Settings) {
+export async function collect(source: Source, c: Settings): Promise<Batch> {
   if (source === 'manual') return []
   if (source === 'gupy' || source === 'solides') return candidate(source, c.query)
   if (source === 'backend' || source === 'frontend') {
@@ -177,7 +190,10 @@ export async function collect(source: Source, c: Settings) {
       source,
       await (
         await request(
-          'https://api.github.com/repos/' + repo + '/vagas/issues?state=open&sort=created&per_page=40',
+          'https://api.github.com/repos/' +
+            repo +
+            '/vagas/issues?state=open&sort=created&per_page=' +
+            pageSize,
         )
       ).json(),
     )
@@ -202,5 +218,5 @@ export async function collect(source: Source, c: Settings) {
       return parseSource(source, await (await request(url)).json(), board)
     }),
   )
-  return lists.flat()
+  return Object.assign(lists.flat(), { boards })
 }

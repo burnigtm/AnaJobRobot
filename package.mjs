@@ -3,7 +3,7 @@ import { join } from 'node:path'
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Build on Windows x64')
 const out = join('release', 'AnaJobRobot')
 mkdirSync(out, { recursive: true })
-for (const file of ['dist', 'Start AnaJobRobot.cmd', 'launcher.cjs', 'README.md', 'GUIA.md'])
+for (const file of ['dist', 'docs', 'Start AnaJobRobot.cmd', 'launcher.cjs', 'README.md', 'GUIA.md'])
   cpSync(file, join(out, file), { recursive: true })
 copyFileSync(process.execPath, join(out, 'node.exe'))
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))

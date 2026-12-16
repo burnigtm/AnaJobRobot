@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { Store } from './store'
 // Windows DPAPI keys belong to the current login. Secrets travel over stdin only.
 function protect(input: string, encrypt: boolean) {
@@ -6,19 +6,35 @@ function protect(input: string, encrypt: boolean) {
     'Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd()); [Console]::Write([Convert]::ToBase64String([Security.Cryptography.ProtectedData]::' +
     (encrypt ? 'Protect' : 'Unprotect') +
     '($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)))'
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    input,
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 10000,
+  return new Promise<string>((resolve, reject) => {
+    const fail = () => reject(Error('vault'))
+    const child = execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { encoding: 'utf8', windowsHide: true, timeout: 10000 },
+      (error, stdout) => {
+        if (error || !stdout.trim()) fail()
+        else resolve(stdout.trim())
+      },
+    )
+    child.stdin?.on('error', fail)
+    child.stdin?.end(input)
   })
-  if (result.status !== 0 || !result.stdout) throw Error('vault')
-  return result.stdout.trim()
 }
-export function saveSecret(db: Store, id: string, input: string) {
-  db.write('secret:' + id, input ? protect(Buffer.from(input).toString('base64'), true) : '')
+export async function saveSecrets(db: Store, values: Record<string, string | undefined>) {
+  const entries = await Promise.all(
+    Object.entries(values).map(async ([id, input]) => {
+      if (input === undefined) return
+      const encrypted = input ? await protect(Buffer.from(input).toString('base64'), true) : ''
+      return { id, encrypted }
+    }),
+  )
+  for (const item of entries) if (item) db.write('secret:' + item.id, item.encrypted)
 }
-export function secret(db: Store, id: string) {
+export async function secret(db: Store, id: string) {
   const s = db.read('secret:' + id, '')
-  return s ? Buffer.from(protect(s, false), 'base64').toString() : ''
+  if (!s) return ''
+  const decrypted = await protect(s, false)
+  if (db.read('secret:' + id, '') !== s) throw Error('stale')
+  return Buffer.from(decrypted, 'base64').toString()
 }
