@@ -9,6 +9,7 @@
 | Gerar um currículo com a DeepSeek       | [Preparação dos documentos](docs/primeira-busca.md#preparar-uma-candidatura)    |
 | Controlar os envios                     | [Portal, email e automação](docs/primeira-busca.md#escolher-como-se-candidatar) |
 | Resolver um problema ou restaurar dados | [Soluções](docs/primeira-busca.md#resolver-problemas)                           |
+| Saber o que roda sem um clique          | [Como funciona a automação](docs/automacao.md)                                  |
 
 ## Primeiros passos
 

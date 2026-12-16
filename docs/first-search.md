@@ -1,6 +1,6 @@
 # From your first search to an application
 
-[Português do Brasil](primeira-busca.md) · [Project overview](../README.md)
+[Português do Brasil](primeira-busca.md) · [How automation works](automation.md) · [Project overview](../README.md)
 
 Try the three fictional jobs below to learn how the app handles eligibility, duplicate listings and manual review. This exercise needs no CV, API key, mailbox or employer account. All example links use `example.org`. They do not lead to real vacancies.
 
