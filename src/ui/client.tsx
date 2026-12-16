@@ -598,6 +598,7 @@ function App() {
 }
 function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; busy: boolean }) {
   const [d, edit] = useState(j.draft)
+  const locked = finalState(j) || j.status === 'closed'
   const act = (action: string) => run('action', { id: j.id, revision: j.revision, action, draft: d })
   const changed = JSON.stringify(j.draft) !== JSON.stringify(d)
   return (
@@ -607,7 +608,23 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
         {j.score !== undefined && <b>{j.score}%</b>} {j.company} · {sources[j.source]}
       </div>
       <p>{[j.location, j.pay, j.posted?.slice(0, 10)].filter(Boolean).join(' · ')}</p>
-      {j.source === 'joonow' && (
+      {j.archived && (
+        <p className="flag">
+          {t(
+            'O anúncio da Joonow expirou. Seu trabalho salvo continua disponível para consulta.',
+            'The Joonow listing expired. You can still read and copy your saved work.',
+          )}
+        </p>
+      )}
+      {j.staleDraft && !locked && (
+        <p className="flag">
+          {t(
+            'A vaga ou suas preferências mudaram. Confira o destinatário, o currículo e o email antes de confirmar o rascunho. O envio continua manual.',
+            'The job or your preferences changed. Check the recipient, CV and email before confirming this draft. Sending remains manual.',
+          )}
+        </p>
+      )}
+      {j.source === 'joonow' && !j.archived && (
         <p>
           <a href="https://www.joonow.com" target="_blank" rel="noreferrer">
             {t('Vagas via Joonow', 'Jobs via Joonow')}
@@ -632,14 +649,14 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
             {t('Abrir vaga', 'Open job')}
           </a>
         )}
-        {!finalState(j) && !d && j.description && j.status !== 'closed' && (
+        {!locked && !d && j.description && (
           <button className="primary" disabled={busy} onClick={() => act('analyze')}>
             {busy ? <LoaderCircle className="spin" /> : <FileText />}
             {t('Analisar com DeepSeek', 'Analyze with DeepSeek')}
           </button>
         )}
       </div>
-      {!j.description && !finalState(j) && (
+      {!j.description && !locked && (
         <form
           onSubmit={async (e) => {
             e.preventDefault()
@@ -688,16 +705,18 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
               </span>
               <textarea
                 rows={['to', 'subject'].includes(k) ? 1 : k === 'cv' ? 8 : 4}
-                readOnly={finalState(j)}
+                readOnly={locked}
                 value={d[k]}
                 onChange={(e) => edit({ ...d, [k]: e.target.value })}
               />
             </label>
           ))}
           <div className="flex wrap">
-            {changed ? (
+            {!locked && (changed || j.staleDraft) ? (
               <button className="primary" disabled={busy} onClick={() => act('draft')}>
-                {t('Salvar rascunho', 'Save draft')}
+                {j.staleDraft
+                  ? t('Confirmar rascunho', 'Confirm draft')
+                  : t('Salvar rascunho', 'Save draft')}
               </button>
             ) : (
               <>
@@ -707,7 +726,7 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
                     {k === 'cv' ? 'CV' : t('Carta', 'Letter')} PDF
                   </a>
                 ))}
-                {!finalState(j) && c.live && d.to && (
+                {!locked && j.status !== 'skipped' && c.live && d.to && (
                   <button
                     className="primary"
                     disabled={busy || c.paused}
@@ -725,12 +744,12 @@ function Detail({ j, t, c, run, busy }: { j: Job; t: T; c: Settings; run: Run; b
         </>
       )}
       <div className="flex wrap actions">
-        {!finalState(j) && (
+        {!locked && (
           <button disabled={busy} onClick={() => act(j.status === 'skipped' ? 'review' : 'skip')}>
             {j.status === 'skipped' ? t('Reabrir', 'Reopen') : t('Ignorar', 'Skip')}
           </button>
         )}
-        {!j.sentAt && j.status !== 'sending' && (
+        {!j.sentAt && j.status !== 'sending' && j.status !== 'closed' && (
           <button
             disabled={busy}
             onClick={() =>

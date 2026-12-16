@@ -23,6 +23,28 @@ export async function runDelivery(db: Store, id: string, send: () => Promise<str
     db.save(j)
   }
 }
+export function holdRepeatRecipient(db: Store, j: Job) {
+  const to = j.draft?.to.trim().toLowerCase()
+  if (!to || !['review', 'ready'].includes(j.status) || finalState(j)) return false
+  const cutoff = Date.now() - 30 * 86400000
+  const recent = db
+    .jobs()
+    .some(
+      (other) =>
+        other.id !== j.id &&
+        other.attempt &&
+        other.attempt >= cutoff &&
+        (other.snapshot?.draft.to ?? other.draft?.to)?.trim().toLowerCase() === to,
+    )
+  if (!recent) return false
+  if (!j.flags?.includes('duplicate') || !j.confirmed) {
+    j.status = 'review'
+    j.flags = [...new Set([...(j.flags || []), 'duplicate'])]
+    j.confirmed = true
+    db.save(j)
+  }
+  return true
+}
 export function allowed(j: Job, c: Settings, automatic: boolean) {
   if (
     !c.live ||
@@ -31,6 +53,8 @@ export function allowed(j: Job, c: Settings, automatic: boolean) {
     !mailRE.test(c.email) ||
     !c.mailHost ||
     !j.draft ||
+    j.attempt ||
+    j.staleDraft ||
     !mailRE.test(j.draft.to) ||
     j.version !== version(j, c) ||
     Date.now() - j.seen >= 86400000 ||
@@ -66,6 +90,8 @@ export async function deliver(db: Store, id: string, rev: number, password: stri
     c = db.settings()
   if (!password || j.revision !== rev || !allowed(j, c, automatic) || attempts(db) >= c.limit)
     throw Error('blocked')
+  if (automatic && holdRepeatRecipient(db, j)) throw Error('blocked')
+  const credential = db.read('secret:mail', '')
   const d = j.draft!
   const smtp = createTransport({
     host: c.mailHost,
@@ -79,10 +105,20 @@ export async function deliver(db: Store, id: string, rev: number, password: stri
     disableUrlAccess: true,
   })
   const message = await messageFor(c.email, d)
+  await smtp.verify()
+  // No await between the final checks and runDelivery's durable reservation.
+  const current = db.get(id),
+    settings = db.settings()
   if (
-    db.get(id).revision !== rev ||
-    JSON.stringify(db.settings()) !== JSON.stringify(c) ||
-    attempts(db) >= c.limit
+    current.revision !== rev ||
+    !allowed(current, settings, automatic) ||
+    settings.mailHost !== c.mailHost ||
+    settings.mailPort !== c.mailPort ||
+    settings.mailUser !== c.mailUser ||
+    db.read('secret:mail', '') !== credential ||
+    (automatic && !settings.enabled.includes(current.source)) ||
+    attempts(db) >= settings.limit ||
+    (automatic && holdRepeatRecipient(db, current))
   )
     throw Error('blocked')
   await runDelivery(db, id, async () => {

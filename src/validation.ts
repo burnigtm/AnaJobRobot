@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { profileLines, norm, type Settings, type Posting } from './core'
+import { profileRows, norm, type Settings, type Posting } from './core'
 export const mask = (s: string) =>
   s.replace(/[\w.+-]+@[\w.-]+|https?:\/\/\S+|(?:\+?\d[ ()-]*){10,}/gi, '[redacted]')
 export const matchSchema = z.object({
@@ -17,9 +17,14 @@ export const matchSchema = z.object({
 export type Match = z.infer<typeof matchSchema>
 export function validateMatch(input: unknown, c: Settings, j: Posting) {
   const m = matchSchema.parse(input)
+  const facts = profileRows(c.facts)
   if (
     !c.verified ||
-    m.facts.some((i) => !profileLines(c.facts, m.language)[i]) ||
+    m.facts.some(
+      (i) =>
+        !facts[i] ||
+        (m.language === 'pt' && !facts[i].pt && !m.translations?.some((t) => t.index === i)),
+    ) ||
     m.evidence.some(
       (x) =>
         ![mask(j.title), mask(j.description.slice(0, 10000)), mask(j.location)].some(
@@ -29,7 +34,7 @@ export function validateMatch(input: unknown, c: Settings, j: Posting) {
   )
     throw Error('evidence')
   for (const { index, text } of m.translations || []) {
-    const fact = profileLines(c.facts, 'pt')[index]
+    const fact = facts[index]?.pt || facts[index]?.en
     const numbers = (s: string) => JSON.stringify(s.match(/\d+/g) || [])
     if (!m.facts.includes(index) || !fact || numbers(fact) !== numbers(text)) throw Error('evidence')
   }

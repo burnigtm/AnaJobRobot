@@ -1,6 +1,16 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, createHash } from 'node:crypto'
-import { defaults, identity, norm, finalState, day, type Job, type Posting, type Settings } from './core'
+import {
+  defaults,
+  identity,
+  norm,
+  posting,
+  finalState,
+  day,
+  type Job,
+  type Posting,
+  type Settings,
+} from './core'
 export const version = (j: Posting, c: Settings) =>
   createHash('sha256')
     .update(
@@ -35,6 +45,22 @@ export const version = (j: Posting, c: Settings) =>
       ]),
     )
     .digest('hex')
+// A manual review decision outlives the match that prompted it.
+export function invalidate(j: Job) {
+  if (j.confirmed && j.draft) j.staleDraft = true
+  else j.draft = undefined
+  if (!j.confirmed) j.status = 'new'
+  else j.status = j.skippedByUser || j.status === 'skipped' ? 'skipped' : 'review'
+  j.version = undefined
+  j.failedVersion = undefined
+  j.error = undefined
+  j.flags = undefined
+  j.score = undefined
+  j.reason = undefined
+}
+const pastedText = (j: Job) =>
+  j.userDescription ?? (j.near && j.origins.includes('manual') ? j.description : '')
+const fingerprint = (key: string) => createHash('sha256').update(key).digest('hex')
 export class Store {
   db: DatabaseSync
   constructor(path: string) {
@@ -73,35 +99,74 @@ export class Store {
     j.revision++
     this.write('job:' + j.id, j)
   }
+  expire() {
+    for (const j of this.jobs()) {
+      if (
+        j.source !== 'joonow' ||
+        j.archived ||
+        Date.now() - j.seen < 86400000 ||
+        j.status === 'sending'
+      )
+        continue
+      const description = pastedText(j)
+      const final = finalState(j)
+      if (!description && !j.confirmed && !final && !j.attempt) {
+        this.db.prepare('DELETE FROM items WHERE id=?').run('job:' + j.id)
+        continue
+      }
+      // Retain local work and one-way identifiers for duplicate protection, not cached listing fields.
+      this.save({
+        ...posting({ source: 'joonow', title: 'Joonow', description }),
+        id: j.id,
+        at: j.at,
+        seen: j.seen,
+        revision: j.revision,
+        origins: j.origins,
+        archived: true,
+        near: j.near,
+        skippedByUser: j.skippedByUser ?? (j.confirmed && j.status === 'skipped'),
+        aliases: j.aliases.map(fingerprint),
+        history: j.history,
+        status: final ? j.status : 'closed',
+        confirmed: j.confirmed,
+        userDescription: description,
+        draft: j.confirmed || final ? j.draft : undefined,
+        receipt: j.receipt,
+        attempt: j.attempt,
+        sentAt: j.sentAt,
+        snapshot: j.snapshot,
+      })
+    }
+  }
   add(p: Posting, existing = this.jobs()) {
     let keys = [identity(p.url), identity(p.applyUrl)].filter(Boolean)
     if (!keys.length) keys = ['manual:' + norm(p.company + p.title + p.description)]
-    const old = existing.find((j) => keys.some((k) => j.aliases.includes(k)))
+    const hashes = keys.map(fingerprint)
+    const old = existing.find((j) => (j.archived ? hashes : keys).some((k) => j.aliases.includes(k)))
     if (old) {
+      if (old.archived) {
+        if (finalState(old) || p.source !== old.source) return old.id
+        old.archived = false
+        old.aliases = []
+      }
+      if (old.source === 'joonow') old.userDescription = pastedText(old)
       old.aliases = [...new Set([...old.aliases, ...keys])]
       old.origins = [...new Set([...old.origins, p.source])]
       if (!old.description && p.source === 'manual' && p.description && !finalState(old)) {
-        old.description = p.description
-        old.status = 'new'
+        old.description = old.userDescription = p.description
         old.near = true
-        old.version = undefined
-        old.draft = undefined
+        invalidate(old)
       }
       if (old.source === p.source && !finalState(old)) {
         old.seen = Date.now()
+        if (p.board) old.board = p.board
+        const description = old.userDescription || p.description || old.description
         if (
           old.status === 'closed' ||
-          version(old, defaults) !==
-            version({ ...p, description: p.description || old.description }, defaults)
+          version(old, defaults) !== version({ ...p, description }, defaults)
         ) {
-          Object.assign(old, p, {
-            description: p.description || old.description,
-            status: old.status === 'skipped' && old.confirmed ? 'skipped' : 'new',
-            draft: undefined,
-            version: undefined,
-            score: undefined,
-            reason: undefined,
-          })
+          Object.assign(old, p, { description })
+          invalidate(old)
         }
       }
       this.save(old)
@@ -113,6 +178,7 @@ export class Store {
     const j: Job = {
       ...p,
       aliases: keys,
+      userDescription: p.source === 'joonow' ? '' : undefined,
       id: randomUUID(),
       at: Date.now(),
       seen: Date.now(),
