@@ -4,13 +4,13 @@ A private Windows x64 web app for developers seeking Brazilian and international
 
 **First time here?** Follow the [illustrated walkthrough](docs/first-search.md) or [passo a passo em português](docs/primeira-busca.md). Try three sample jobs without a DeepSeek key, email account or live application. The examples show why a listing can be open and still need review.
 
-| I want to… | Start here |
-| --- | --- |
-| Run the source code from GitHub | [Windows setup](#start) |
-| See what the dashboard counts mean | [Three sample jobs](docs/first-search.md#try-three-listings) |
-| Set up paid matching and check a CV | [DeepSeek and documents](docs/first-search.md#prepare-one-application) |
-| Decide when an application can leave my PC | [Delivery controls](docs/first-search.md#choose-how-to-apply) |
-| Fix a problem or restore a backup | [Troubleshooting](docs/first-search.md#troubleshooting) |
+| I want to…                                 | Start here                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| Run the source code from GitHub            | [Windows setup](#start)                                                |
+| See what the dashboard counts mean         | [Three sample jobs](docs/first-search.md#try-three-listings)           |
+| Set up paid matching and check a CV        | [DeepSeek and documents](docs/first-search.md#prepare-one-application) |
+| Decide when an application can leave my PC | [Delivery controls](docs/first-search.md#choose-how-to-apply)          |
+| Fix a problem or restore a backup          | [Troubleshooting](docs/first-search.md#troubleshooting)                |
 
 ## Start
 
