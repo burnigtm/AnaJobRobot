@@ -1,6 +1,6 @@
 # Da primeira busca à candidatura
 
-[English](first-search.md) · [Guia rápido](../GUIA.md)
+[English](first-search.md) · [Como funciona a automação](automacao.md) · [Guia rápido](../GUIA.md)
 
 Teste três vagas fictícias para entender como o aplicativo trata restrições de localização, anúncios repetidos e pendências. Você pode fazer o exercício sem currículo, chave da DeepSeek, email ou cadastro em um portal. Os links em `example.org` são ilustrativos.
 

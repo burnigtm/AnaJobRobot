@@ -11,6 +11,7 @@ A private Windows x64 web app for developers seeking Brazilian and international
 | Set up paid matching and check a CV        | [DeepSeek and documents](docs/first-search.md#prepare-one-application) |
 | Decide when an application can leave my PC | [Delivery controls](docs/first-search.md#choose-how-to-apply)          |
 | Fix a problem or restore a backup          | [Troubleshooting](docs/first-search.md#troubleshooting)                |
+| Know exactly what runs without a click     | [How automation works](docs/automation.md)                             |
 
 ## Start
 
